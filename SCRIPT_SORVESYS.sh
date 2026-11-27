@@ -57,29 +57,27 @@ read -r -p "Deseja instalar/atualizar o Banco de Dados? (S/N) " RESP_DB
 read -r -p "Deseja instalar/atualizar o Site Institucional? (S/N) " RESP_SITE
 
 
+
 # ======================================================
-# BANCO DE DADOS
+# BANCO DE DADOS - RECRIAÇÃO COMPLETA
 # ======================================================
 
 if [[ "$RESP_DB" =~ ^[Ss]$ ]]; then
 
     echo ""
     echo "======================================================="
-    echo "          INSTALAÇÃO DO BANCO DE DADOS                 "
+    echo "       RECRIANDO BANCO DE DADOS SORVEYS                "
     echo "======================================================="
 
     read -r -s -p "Defina a senha para o Banco de Dados (MySQL): " SENHA_BANCO
     echo ""
 
     if [ -z "$SENHA_BANCO" ]; then
-        echo "ERRO: a senha do banco não pode estar vazia."
+        echo "ERRO: senha não pode estar vazia."
         exit 1
     fi
 
-    # Configuração do disco
-    echo ""
-    echo "Verificando disco para armazenamento do banco..."
-
+    # Verifica disco
     mkdir -p "$PASTA_DISCO"
 
     if [ ! -b "$DISCO_DEV" ]; then
@@ -90,8 +88,7 @@ if [[ "$RESP_DB" =~ ^[Ss]$ ]]; then
     TIPO_FS=$(blkid -o value -s TYPE "$DISCO_DEV" || true)
 
     if [ "$TIPO_FS" != "ext4" ]; then
-        echo "ERRO: o disco precisa estar formatado em ext4."
-        echo "Nenhuma formatação automática será realizada para evitar perda de dados."
+        echo "ERRO: disco não está formatado em ext4."
         exit 1
     fi
 
@@ -99,7 +96,6 @@ if [[ "$RESP_DB" =~ ^[Ss]$ ]]; then
         mount "$DISCO_DEV" "$PASTA_DISCO"
     fi
 
-    # Configuração do fstab pelo UUID
     UUID_DISCO=$(blkid -s UUID -o value "$DISCO_DEV")
 
     if ! grep -q "$UUID_DISCO" /etc/fstab; then
@@ -108,39 +104,56 @@ if [[ "$RESP_DB" =~ ^[Ss]$ ]]; then
 
     mkdir -p "$PASTA_DADOS"
 
-    # Download do SQL
+    # Baixa SQL atualizado antes de apagar os dados
     echo ""
-    echo "Baixando estrutura do banco de dados..."
+    echo "Baixando SQL atualizado do GitHub..."
 
     mkdir -p "$PASTA_INIT"
 
-    wget -q -O "$PASTA_INIT/init.sql" "$LINK_SQL" || {
-        echo "ERRO: falha ao baixar o SQL."
+    wget -q -O "$PASTA_INIT/init.sql.tmp" "$LINK_SQL" || {
+        echo "ERRO: falha ao baixar SQL do GitHub."
         exit 1
     }
 
+    if ! grep -q "CREATE DATABASE sorvesys_db" "$PASTA_INIT/init.sql.tmp"; then
+        echo "ERRO: SQL baixado não contém a criação do banco esperado."
+        rm -f "$PASTA_INIT/init.sql.tmp"
+        exit 1
+    fi
+
+    mv "$PASTA_INIT/init.sql.tmp" "$PASTA_INIT/init.sql"
+
+    echo "SQL atualizado baixado com sucesso!"
+
     # Remove container antigo
     echo ""
-    echo "Removendo container antigo do banco..."
+    echo "Removendo container antigo..."
 
     docker rm -f sorvesys-db 2>/dev/null || true
 
-    # Preserva os dados existentes
-    if [ ! -d "$PASTA_DADOS/mysql" ]; then
-        echo "Diretório MySQL não encontrado. Preparando diretório inicial..."
-
-        find "$PASTA_DADOS" -mindepth 1 -delete
+    # Confirma que o disco está montado antes de apagar
+    if ! mountpoint -q "$PASTA_DISCO"; then
+        echo "ERRO: disco de dados não está montado."
+        exit 1
     fi
 
-    # Atualiza imagem do MySQL
+    # Apaga dados antigos do MySQL
     echo ""
-    echo "Baixando imagem atualizada do MySQL..."
+    echo "Apagando dados antigos do banco..."
+
+    find "$PASTA_DADOS" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+
+    echo "Dados antigos removidos!"
+
+    # Baixa imagem MySQL
+    echo ""
+    echo "Baixando imagem MySQL..."
 
     docker pull mysql:8.0
 
     # Cria novo container
     echo ""
-    echo "Criando novo container do banco..."
+    echo "Criando novo container MySQL..."
 
     docker run -d \
         --name sorvesys-db \
@@ -154,7 +167,7 @@ if [[ "$RESP_DB" =~ ^[Ss]$ ]]; then
 
     # Aguarda inicialização
     echo ""
-    echo "Aguardando o MySQL iniciar..."
+    echo "Aguardando inicialização do MySQL..."
 
     OK=0
 
@@ -173,25 +186,32 @@ if [[ "$RESP_DB" =~ ^[Ss]$ ]]; then
     if [ "$OK" -eq 1 ]; then
 
         echo ""
-        echo "Banco de dados MySQL operando na porta 3306."
+        echo "MySQL iniciado!"
+
+        echo "Verificando tabelas criadas..."
+
+        docker exec sorvesys-db mysql \
+            -uroot -p"$SENHA_BANCO" \
+            -e "USE sorvesys_db; SHOW TABLES;"
+
+        echo ""
+        echo "Banco SorveSys recriado com sucesso!"
 
     else
 
         echo ""
-        echo "ERRO: o MySQL não iniciou."
-        echo "Últimas linhas do log:"
-
-        docker logs sorvesys-db --tail 30
-
+        echo "ERRO: MySQL não iniciou."
+        docker logs sorvesys-db --tail 40
         exit 1
+
     fi
 
 else
 
-    echo ""
     echo "Instalação do banco ignorada."
 
 fi
+
 
 
 # ======================================================
