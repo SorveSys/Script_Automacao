@@ -1,4 +1,3 @@
-```bash
 #!/bin/bash
 ### Deploy - Servidor Central SorveSys (Empresa) ###
 
@@ -327,4 +326,3 @@ echo "docker logs -f sorvesys-db"
 echo "docker logs -f sorvesys-site"
 
 echo ""
-```
