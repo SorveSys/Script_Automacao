@@ -15,7 +15,7 @@ DISCO_NOME="nvme1n1"
 DISCO_DEV="/dev/$DISCO_NOME"
 
 REPO_SITE="https://github.com/SorveSys/site-instituicional.git"
-BRANCH_SITE="develop"
+BRANCH_SITE="main"
 PASTA_SITE="$PWD/site-instituicional"
 
 LINK_SQL="https://github.com/SorveSys/Banco_SorveSys/raw/refs/heads/main/Script_SorveSys.sql"

@@ -26,6 +26,7 @@ DB_NAME="${DB_NAME:-sorvesys_db}"
 DB_PORT=3306
 TZ="${TZ:-America/Sao_Paulo}"
 SLACK_WEBHOOK_URL="${SLACK_WEBHOOK_URL:-}"
+SLACK_LEITURAS_LIMITE="${SLACK_LEITURAS_LIMITE:-3}"
 NET_TEST_HOST="${NET_TEST_HOST:-}"
 NET_TEST_PORT="${NET_TEST_PORT:-}"
 INTERVALO_COLETA_MS="${INTERVALO_COLETA_MS:-5000}"
@@ -68,6 +69,13 @@ if [ -z "${DB_PASSWORD:-}" ]; then
         echo ""
     fi
     [ -n "${DB_PASSWORD:-}" ] || falhar "Defina DB_PASSWORD (ex.: sudo DB_PASSWORD='...' ./script_bernardino.sh)."
+fi
+
+if [ -z "${SLACK_WEBHOOK_URL:-}" ] && [ -t 0 ]; then
+    read -r -p "URL do Webhook do Slack (Enter para pular): " SLACK_WEBHOOK_URL
+fi
+if [ -z "${SLACK_WEBHOOK_URL:-}" ]; then
+    echo "   ⚠️  SLACK_WEBHOOK_URL não informada: alertas no Slack ficarão desativados."
 fi
 
 echo "[1/5] Instalando dependências base (git, docker)... (log: $LOG)"
@@ -125,6 +133,7 @@ DB_NAME=$DB_NAME
 HOST_IP=$HOST_IP
 TZ=$TZ
 SLACK_WEBHOOK_URL=$SLACK_WEBHOOK_URL
+SLACK_LEITURAS_LIMITE=$SLACK_LEITURAS_LIMITE
 NET_TEST_HOST=$NET_TEST_HOST
 NET_TEST_PORT=$NET_TEST_PORT
 INTERVALO_COLETA_MS=$INTERVALO_COLETA_MS

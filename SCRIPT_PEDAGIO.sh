@@ -9,8 +9,10 @@
 #   DB_HOST   IP do banco            (padrão: 35.171.71.79; na mesma VPC use o IP PRIVADO)
 #   DB_USER   usuário do banco       (padrão: agente_pedagio)
 #   DB_NAME   base de dados          (padrão: sorvesys_db)
-#   HOST_IP   IP desta máquina cadastrado no site (padrão: detectado)
-#   TZ        fuso dos registros     (padrão: America/Sao_Paulo)
+#   HOST_IP            IP desta máquina cadastrado no site (padrão: detectado)
+#   TZ                 fuso dos registros     (padrão: America/Sao_Paulo)
+#   SLACK_WEBHOOK_URL  URL do Webhook do Slack para alertas críticos (se não vier, o script pergunta)
+#   SLACK_LEITURAS_LIMITE leituras críticas seguidas para disparar no Slack (padrão: 3)
 #
 # Log da instalação: /var/log/sorvesys-coleta.log
 
@@ -26,6 +28,8 @@ DB_USER="${DB_USER:-agente_pedagio}"
 DB_NAME="${DB_NAME:-sorvesys_db}"
 DB_PORT=3306
 TZ="${TZ:-America/Sao_Paulo}"
+SLACK_WEBHOOK_URL="${SLACK_WEBHOOK_URL:-}"
+SLACK_LEITURAS_LIMITE="${SLACK_LEITURAS_LIMITE:-3}"
 
 falhar() {
     echo "[ERRO] $1"
@@ -67,6 +71,14 @@ if [ -z "${DB_PASSWORD:-}" ]; then
         echo ""
     fi
     [ -n "${DB_PASSWORD:-}" ] || falhar "Defina DB_PASSWORD (ex.: sudo DB_PASSWORD='...' ./setup_pedagio.sh)."
+fi
+
+# --- Webhook do Slack: variável de ambiente ou pergunta (nunca fica no script) ---
+if [ -z "${SLACK_WEBHOOK_URL:-}" ] && [ -t 0 ]; then
+    read -r -p "URL do Webhook do Slack (Enter para pular): " SLACK_WEBHOOK_URL
+fi
+if [ -z "${SLACK_WEBHOOK_URL:-}" ]; then
+    echo "   ⚠️  SLACK_WEBHOOK_URL não informada: alertas no Slack ficarão desativados."
 fi
 
 echo "[1/5] Instalando dependências base (git, docker)... (log: $LOG)"
@@ -127,6 +139,8 @@ DB_PASSWORD=$DB_PASSWORD
 DB_NAME=$DB_NAME
 HOST_IP=$HOST_IP
 TZ=$TZ
+SLACK_WEBHOOK_URL=$SLACK_WEBHOOK_URL
+SLACK_LEITURAS_LIMITE=$SLACK_LEITURAS_LIMITE
 PYTHONUNBUFFERED=1
 EOF
 chmod 600 "$ARQUIVO_ENV"
