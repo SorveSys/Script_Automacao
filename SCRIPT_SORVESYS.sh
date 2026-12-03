@@ -445,6 +445,7 @@ EOF
         --name sorvesys-site \
         --restart unless-stopped \
         -p 80:3333 \
+        -e PYTHON_API_URL="http://52.207.218.172:5000" \
         site-instituicional:1.0
 
     # Verifica inicialização
